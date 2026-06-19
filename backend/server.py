@@ -121,8 +121,14 @@ def normalize_payload(data: Dict[str, Any]) -> Dict[str, Any]:
 
 async def call_openrouter(problem: str, tech_stack: str) -> Optional[Dict[str, Any]]:
     if not (AI_ENABLED and OPENROUTER_API_KEY): return None
-    async with httpx.AsyncClient(timeout=12) as client:
-        res=await client.post('https://openrouter.ai/api/v1/chat/completions', headers={'Authorization':f'Bearer {OPENROUTER_API_KEY}','Content-Type':'application/json','HTTP-Referer':'https://hire-overseas-interview-coach.vercel.app','X-Title':'Hire Overseas Interview Coach'}, json={'model':MODEL,'messages':[{'role':'system','content':SYSTEM_PROMPT},{'role':'user','content':f'Tech stack: {tech_stack}\nInterview problem/request:\n{problem}'}],'temperature':0.25,'response_format':{'type':'json_object'}})
+    prompt = (
+        f'Tech stack: {tech_stack}\n'
+        f'Interview problem/request:\n{problem}\n\n'
+        'Keep the response concise but specific. Prioritize the exact MVP, endpoints, tests, Codex prompts, and what Rex should say aloud.'
+    )
+    timeout = httpx.Timeout(30.0, connect=8.0, read=30.0, write=8.0)
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        res=await client.post('https://openrouter.ai/api/v1/chat/completions', headers={'Authorization':f'Bearer {OPENROUTER_API_KEY}','Content-Type':'application/json','HTTP-Referer':'https://hire-overseas-interview-coach.vercel.app','X-Title':'Hire Overseas Interview Coach'}, json={'model':MODEL,'messages':[{'role':'system','content':SYSTEM_PROMPT},{'role':'user','content':prompt}],'temperature':0.2,'max_tokens':1800,'response_format':{'type':'json_object'}})
         res.raise_for_status()
         txt=res.json()['choices'][0]['message']['content']
         return normalize_payload(json.loads(clean_json_text(txt)))
